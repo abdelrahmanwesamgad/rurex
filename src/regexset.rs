@@ -29,7 +29,7 @@ pub struct RegexSet {
 }
 
 /// Shared build path for `rurex.compile_set`.
-pub(crate) fn build(py: Python<'_>, patterns: &Bound<'_, PyAny>, flags: u32) -> PyResult<RegexSet> {
+pub(crate) fn build(py: Python<'_>, patterns: &Bound<'_, PyAny>, flags: i32) -> PyResult<RegexSet> {
     // Collect patterns from any iterable, enforcing one mode (the
     // first item's type decides).
     let mut items: Vec<Bound<'_, PyAny>> = Vec::new();

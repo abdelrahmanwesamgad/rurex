@@ -69,7 +69,10 @@ use UNICODE flag with a bytes pattern`; `ASCII | UNICODE` raises
 a `str` pattern raises CPython's message. Bits the engine cannot honor
 are rejected loudly: `LOCALE` with `bytes` (`LOCALE is not supported
 by the rurex engine`), `TEMPLATE` (1), `DEBUG` (128), and any unknown
-bits (`unknown flag bits: 0x…`). `ASCII` on `bytes` is a no-op, as in
+bits of a non-negative value (`unknown flag bits: 0x…`). Flags are a
+signed C int, as in `re`: a negative value is read as a two's-complement
+bit pattern, passes the same checks except the unknown-bit one, and is
+reported signed by `Pattern.flags`. `ASCII` on `bytes` is a no-op, as in
 `re`. `Pattern.flags` reports the normalized value like `re` does:
 `UNICODE` is forced on for `str` patterns compiled without `ASCII`.
 

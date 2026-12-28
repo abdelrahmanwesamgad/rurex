@@ -72,6 +72,20 @@ def test_unsupported_and_unknown_flags():
         rurex.compile("a", 1 << 12)
 
 
+def test_negative_flags_like_re():
+    # `re` reads flags as a C int: -256 is ASCII plus high bits.
+    expected = stdre.compile("a", -256).flags
+    assert rurex.compile("a", -256).flags == expected
+    assert rurex.Pattern("a", -256).flags == expected
+    assert rurex.search("a", "a", -256).re.flags == expected
+    assert rurex.compile_set(["a"], -256) is not None
+    assert rurex.Scanner([("a", None)], -256) is not None
+    with pytest.raises(ValueError, match="cannot use LOCALE flag with a str pattern"):
+        rurex.compile("a", -1)
+    with pytest.raises(ValueError, match="cannot use UNICODE flag with a bytes pattern"):
+        rurex.compile(b"a", -1)
+
+
 @pytest.mark.parametrize(
     "pattern",
     [

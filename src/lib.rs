@@ -33,7 +33,7 @@ const MAX_CACHE: usize = 512;
 /// `pattern_type_ptr`), its text bytes and the flags. `re` keys on the
 /// exact type, so an exact `str` and a subclass instance are separate
 /// entries (and `.pattern` stays the object that was passed).
-type CacheKey = (usize, Vec<u8>, u32);
+type CacheKey = (usize, Vec<u8>, i32);
 
 /// The address of the pattern's type, the first cache-key component.
 ///
@@ -92,7 +92,7 @@ struct LastHit {
 impl LastHit {
     /// Write the pattern into the slot's key buffer, reusing its
     /// capacity, and mark `rx` as not belonging to it.
-    fn stage(&mut self, type_ptr: usize, flags: u32, text: &[u8]) {
+    fn stage(&mut self, type_ptr: usize, flags: i32, text: &[u8]) {
         self.generation = 0;
         self.key.0 = type_ptr;
         self.key.2 = flags;
@@ -118,7 +118,7 @@ fn last_hit() -> &'static std::thread::LocalKey<RefCell<LastHit>> {
 /// module-level convenience function. Mirrors CPython's `re._compile`:
 /// FIFO eviction at 512 entries, keyed by pattern type, text, and
 /// flags.
-fn cached_compile(py: Python<'_>, pattern: &Bound<'_, PyAny>, flags: u32) -> PyResult<Py<Regex>> {
+fn cached_compile(py: Python<'_>, pattern: &Bound<'_, PyAny>, flags: i32) -> PyResult<Py<Regex>> {
     // Like re: an already-compiled pattern is returned as-is (flags
     // are rejected — they cannot be combined with a compiled pattern).
     if let Ok(rx) = pattern.extract::<PyRef<'_, Regex>>() {
@@ -260,7 +260,7 @@ fn escape_bytes(bytes: &[u8]) -> Vec<u8> {
 /// compiled pattern is returned unchanged, like `re.compile`.
 #[pyfunction]
 #[pyo3(signature = (pattern, flags = 0))]
-fn compile(py: Python<'_>, pattern: &Bound<'_, PyAny>, flags: u32) -> PyResult<Py<Regex>> {
+fn compile(py: Python<'_>, pattern: &Bound<'_, PyAny>, flags: i32) -> PyResult<Py<Regex>> {
     if let Ok(rx) = pattern.extract::<PyRef<'_, Regex>>() {
         if flags != 0 {
             return Err(PyValueError::new_err(
@@ -276,7 +276,7 @@ fn compile(py: Python<'_>, pattern: &Bound<'_, PyAny>, flags: u32) -> PyResult<P
 /// them in a single pass (membership only).
 #[pyfunction]
 #[pyo3(signature = (patterns, flags = 0))]
-fn compile_set(patterns: &Bound<'_, PyAny>, flags: u32) -> PyResult<RegexSet> {
+fn compile_set(patterns: &Bound<'_, PyAny>, flags: i32) -> PyResult<RegexSet> {
     regexset::build(patterns.py(), patterns, flags)
 }
 
@@ -293,7 +293,7 @@ fn search<'py>(
     py: Python<'py>,
     pattern: &Bound<'py, PyAny>,
     string: &Bound<'py, PyAny>,
-    flags: u32,
+    flags: i32,
 ) -> PyResult<Option<Py<Match>>> {
     let rx = cached_compile(py, pattern, flags)?;
     Ok(match Regex::search_from(&rx, py, string, 0, None)? {
@@ -309,7 +309,7 @@ fn prefixmatch<'py>(
     py: Python<'py>,
     pattern: &Bound<'py, PyAny>,
     string: &Bound<'py, PyAny>,
-    flags: u32,
+    flags: i32,
 ) -> PyResult<Option<Py<Match>>> {
     let rx = cached_compile(py, pattern, flags)?;
     Ok(match Regex::match_from(&rx, py, string, 0, None)? {
@@ -326,7 +326,7 @@ fn py_match<'py>(
     py: Python<'py>,
     pattern: &Bound<'py, PyAny>,
     string: &Bound<'py, PyAny>,
-    flags: u32,
+    flags: i32,
 ) -> PyResult<Option<Py<Match>>> {
     let rx = cached_compile(py, pattern, flags)?;
     Ok(match Regex::match_from(&rx, py, string, 0, None)? {
@@ -341,7 +341,7 @@ fn fullmatch<'py>(
     py: Python<'py>,
     pattern: &Bound<'py, PyAny>,
     string: &Bound<'py, PyAny>,
-    flags: u32,
+    flags: i32,
 ) -> PyResult<Option<Py<Match>>> {
     let rx = cached_compile(py, pattern, flags)?;
     Ok(match Regex::fullmatch_from(&rx, py, string, 0, None)? {
@@ -356,7 +356,7 @@ fn findall<'py>(
     py: Python<'py>,
     pattern: &Bound<'py, PyAny>,
     string: &Bound<'py, PyAny>,
-    flags: u32,
+    flags: i32,
 ) -> PyResult<Bound<'py, PyAny>> {
     let rx = cached_compile(py, pattern, flags)?;
     Ok(Regex::findall_from(&rx, py, string, 0, None)?.into_any())
@@ -368,7 +368,7 @@ fn finditer(
     py: Python<'_>,
     pattern: &Bound<'_, PyAny>,
     string: &Bound<'_, PyAny>,
-    flags: u32,
+    flags: i32,
 ) -> PyResult<Py<FindIter>> {
     let rx = cached_compile(py, pattern, flags)?;
     let it = Regex::finditer_from(&rx, py, string, 0, None)?;
@@ -382,7 +382,7 @@ fn split<'py>(
     pattern: &Bound<'py, PyAny>,
     string: &Bound<'py, PyAny>,
     maxsplit: isize,
-    flags: u32,
+    flags: i32,
 ) -> PyResult<Bound<'py, PyAny>> {
     let rx = cached_compile(py, pattern, flags)?;
     Ok(Regex::split_from(&rx, py, string, maxsplit)?.into_any())
@@ -396,7 +396,7 @@ fn sub<'py>(
     repl: &Bound<'py, PyAny>,
     string: &Bound<'py, PyAny>,
     count: isize,
-    flags: u32,
+    flags: i32,
 ) -> PyResult<Bound<'py, PyAny>> {
     let rx = cached_compile(py, pattern, flags)?;
     let (result, _) = substitute(&rx, py, repl, string, count)?;
@@ -411,7 +411,7 @@ fn subn(
     repl: &Bound<'_, PyAny>,
     string: &Bound<'_, PyAny>,
     count: isize,
-    flags: u32,
+    flags: i32,
 ) -> PyResult<(Py<PyAny>, usize)> {
     let rx = cached_compile(py, pattern, flags)?;
     substitute(&rx, py, repl, string, count)
@@ -464,7 +464,7 @@ fn rurex(m: &Bound<'_, PyModule>) -> PyResult<()> {
     // module-prefixed repr (`str(rurex.I)` is `'rurex.IGNORECASE'`).
     // `LOCALE` and `DEBUG` exist as constants like in `re`; using
     // them still raises `ValueError` (see flags::translate). Rust
-    // internals keep taking plain u32s — IntFlag members convert
+    // internals keep taking plain i32s — IntFlag members convert
     // transparently both ways.
     let py = m.py();
     let flag_globals = pyo3::types::PyDict::new(py);

@@ -58,7 +58,7 @@ pub struct Regex {
     /// The engine source after inline-flag adjustment (leading global
     /// groups stripped, scoped `(?a:` rewritten to `(?-u:`).
     src: Pattern,
-    flags: u32,
+    flags: i32,
     /// Number of capture groups (excluding the implicit group 0).
     groups: usize,
     /// Capture names by group index (index 0 unnamed), shared with
@@ -1371,7 +1371,7 @@ fn variant_cache(
 
 impl Regex {
     /// Shared compile path for the constructor and `rurex.compile`.
-    pub(crate) fn build(pattern: &Bound<'_, PyAny>, flags: u32) -> PyResult<Self> {
+    pub(crate) fn build(pattern: &Bound<'_, PyAny>, flags: i32) -> PyResult<Self> {
         let (regex, possessive) = Self::build_unwarned(pattern, flags)?;
         // Warn only for a pattern that compiled.
         warn_possessive(pattern.py(), &possessive, None)?;
@@ -1382,7 +1382,7 @@ impl Regex {
     /// positions in `pattern`, go to the caller, which names them.
     pub(crate) fn build_unwarned(
         pattern: &Bound<'_, PyAny>,
-        flags: u32,
+        flags: i32,
     ) -> PyResult<(Self, Possessives)> {
         let py = pattern.py();
         let (pat, bytes_mode) = if let Ok(s) = pattern.cast::<PyString>() {
@@ -1405,7 +1405,7 @@ impl Regex {
         // CPython rejects but the engine would accept (mid-pattern
         // global flags, stacked quantifiers). The user-visible
         // pattern text is unchanged (see `src`).
-        let adjusted = |text: &str| -> PyResult<(String, u32, flags::Shifts, Possessives)> {
+        let adjusted = |text: &str| -> PyResult<(String, i32, flags::Shifts, Possessives)> {
             let (rewritten, extra, shifts) =
                 flags::inline_adjust(text, flags & flags::VERBOSE != 0).map_err(|at| {
                     // `at` is already an offset in `text`: nothing to map.
@@ -2223,7 +2223,7 @@ impl Regex {
 impl Regex {
     #[new]
     #[pyo3(signature = (pattern, flags = 0))]
-    fn new(pattern: &Bound<'_, PyAny>, flags: u32) -> PyResult<Self> {
+    fn new(pattern: &Bound<'_, PyAny>, flags: i32) -> PyResult<Self> {
         Self::build(pattern, flags)
     }
 
@@ -2237,7 +2237,7 @@ impl Regex {
     /// `UNICODE` is reported for str patterns (it is forced on unless
     /// `ASCII` is given).
     #[getter]
-    fn flags(&self) -> u32 {
+    fn flags(&self) -> i32 {
         self.flags
     }
 
@@ -4134,7 +4134,7 @@ pub struct Scanner {
 impl Scanner {
     #[new]
     #[pyo3(signature = (lexicon, flags = 0))]
-    fn new<'py>(py: Python<'py>, lexicon: &Bound<'py, PyAny>, flags: u32) -> PyResult<Self> {
+    fn new<'py>(py: Python<'py>, lexicon: &Bound<'py, PyAny>, flags: i32) -> PyResult<Self> {
         // Any iterable, as `re.Scanner` takes it (a list, a tuple, ...).
         let entries = lexicon.try_iter()?.collect::<PyResult<Vec<_>>>()?;
         let mut phrases: Vec<String> = Vec::with_capacity(entries.len());

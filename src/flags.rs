@@ -11,17 +11,17 @@ use pyo3::prelude::*;
 use pyo3::types::PyString;
 
 /// Case-insensitive matching (`re.IGNORECASE`).
-pub const IGNORECASE: u32 = 2;
+pub const IGNORECASE: i32 = 2;
 /// `^`/`$` match at line boundaries (`re.MULTILINE`).
-pub const MULTILINE: u32 = 8;
+pub const MULTILINE: i32 = 8;
 /// `.` matches newlines (`re.DOTALL`).
-pub const DOTALL: u32 = 16;
+pub const DOTALL: i32 = 16;
 /// Unicode matching (`re.UNICODE`): no-op for `str`, error for `bytes`.
-pub const UNICODE: u32 = 32;
+pub const UNICODE: i32 = 32;
 /// Whitespace and `#` comments ignored in the pattern (`re.VERBOSE`).
-pub const VERBOSE: u32 = 64;
+pub const VERBOSE: i32 = 64;
 /// ASCII-only classes and case folding (`re.ASCII`).
-pub const ASCII: u32 = 256;
+pub const ASCII: i32 = 256;
 
 /// Engine configuration derived from flag bits.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -33,7 +33,7 @@ pub struct Config {
     pub unicode: bool,
     /// The value reported from `Regex.flags`, mirroring CPython's
     /// `fix_flags` (UNICODE is forced on for str patterns without ASCII).
-    pub stored_flags: u32,
+    pub stored_flags: i32,
 }
 
 /// Translate flag bits into an engine [`Config`].
@@ -41,14 +41,11 @@ pub struct Config {
 /// `bytes_mode` selects the pattern type (`bytes` versus `str`).
 /// Returns a `ValueError`-bound message on unsupported or contradictory
 /// flags; the messages match CPython's where CPython has them.
-pub fn translate(flags: u32, bytes_mode: bool) -> Result<Config, String> {
-    // Bits that exist in `re` but are not supported here or by the
-    // engine. TEMPLATE (1) was removed from `re` in Python 3.13.
-    for (bit, name) in [(1u32, "TEMPLATE"), (128, "DEBUG")] {
-        if flags & bit != 0 {
-            return Err(format!("unsupported flag: {name}"));
-        }
-    }
+///
+/// `flags` is signed like `re`'s C int. A negative value is a
+/// two's-complement bit pattern: it goes through the same checks, but
+/// its unknown high bits are accepted, as in `re`.
+pub fn translate(flags: i32, bytes_mode: bool) -> Result<Config, String> {
     if bytes_mode {
         if flags & UNICODE != 0 {
             return Err("cannot use UNICODE flag with a bytes pattern".to_string());
@@ -64,8 +61,16 @@ pub fn translate(flags: u32, bytes_mode: bool) -> Result<Config, String> {
             return Err("ASCII and UNICODE flags are incompatible".to_string());
         }
     }
+    // Bits that exist in `re` but are not supported here or by the
+    // engine. TEMPLATE (1) was removed from `re` in Python 3.13.
+    // Checked after the mode rules, so `-1` reports `re`'s error.
+    for (bit, name) in [(1, "TEMPLATE"), (128, "DEBUG")] {
+        if flags & bit != 0 {
+            return Err(format!("unsupported flag: {name}"));
+        }
+    }
     let unknown = flags & !(IGNORECASE | MULTILINE | DOTALL | UNICODE | VERBOSE | ASCII);
-    if unknown != 0 {
+    if flags >= 0 && unknown != 0 {
         return Err(format!("unknown flag bits: 0x{unknown:x}"));
     }
 
@@ -99,11 +104,11 @@ pub fn translate(flags: u32, bytes_mode: bool) -> Result<Config, String> {
 /// moves. An offset in the result goes through [`original_offset`] before
 /// an error or a warning reports it. The `Err` offset, of a global flag
 /// group that does not lead, is already one in `text`.
-pub fn inline_adjust(text: &str, verbose_arg: bool) -> Result<(String, u32, Shifts), usize> {
+pub fn inline_adjust(text: &str, verbose_arg: bool) -> Result<(String, i32, Shifts), usize> {
     let b = text.as_bytes();
     let mut out: Vec<u8> = Vec::with_capacity(b.len());
     let mut shifts = Shifts::new();
-    let mut extra: u32 = 0;
+    let mut extra: i32 = 0;
     let mut leading = true;
     let mut i = 0usize;
 
@@ -112,7 +117,7 @@ pub fn inline_adjust(text: &str, verbose_arg: bool) -> Result<(String, u32, Shif
     // In verbose mode, leading whitespace and `#` comments are
     // transparent for the "flags at the start" rule (CPython: both
     // `(?x) a` and ` (?x) a` under VERBOSE compile).
-    let verbose_now = |extra: u32| verbose_arg || extra & VERBOSE != 0;
+    let verbose_now = |extra: i32| verbose_arg || extra & VERBOSE != 0;
 
     while i < b.len() {
         let c = b[i];
