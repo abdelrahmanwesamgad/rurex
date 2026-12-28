@@ -413,7 +413,7 @@ fn group_name_error(
                     // when the first is alphabetic ("?Px", not
                     // "?Pxy", not "?{1").
                     let two: String = std::iter::once(c)
-                        .chain(after[1..].chars().next().filter(|c2| {
+                        .chain(chars.next().filter(|c2| {
                             c.is_ascii_alphabetic() && (c2.is_ascii_alphanumeric() || *c2 == '_')
                         }))
                         .collect();
@@ -439,7 +439,7 @@ fn group_redefinition(pattern: &str, at: usize) -> (String, usize) {
             i += 2;
             continue;
         }
-        if pattern[i..].starts_with("(?P<") {
+        if bytes[i..].starts_with(b"(?P<") {
             group_no += 1;
             let name_start = i + 4;
             let end = pattern[name_start..]

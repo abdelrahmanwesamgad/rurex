@@ -652,6 +652,40 @@ def test_compile_set_counts_bytes_in_a_bytes_pattern(pattern, msg, pos):
     )
 
 
+@pytest.mark.parametrize(
+    "pattern, msg, pos",
+    [
+        (
+            "é(?P<a>x)(?P<a>y)",
+            "redefinition of group name 'a' as group 2; was group 1",
+            13,
+        ),
+        (
+            "[\xa0\t](?P<a>x)(?P<a>y)",
+            "redefinition of group name 'a' as group 2; was group 1",
+            16,
+        ),
+        (
+            "a(?P<a>x)[é](?P<a>y)",
+            "redefinition of group name 'a' as group 2; was group 1",
+            16,
+        ),
+        (
+            "(?P<é>x)(?P<é>y)",
+            "redefinition of group name 'é' as group 2; was group 1",
+            12,
+        ),
+    ],
+)
+def test_duplicate_group_after_multibyte_character(pattern, msg, pos):
+    assert_error(pattern, msg, pos)
+
+
+def test_unknown_extension_with_multibyte_character():
+    assert_error("(?é", "unknown extension ?é", 1)
+    assert_error("a(?éb)", "unknown extension ?é", 2)
+
+
 @pytest.mark.parametrize("pattern", ["(?i)(?m)ab", "(?x) # c\n(?a:a)", b"(?a:a)"])
 def test_compiled_pattern_keeps_the_text_as_written(pattern):
     assert rurex.compile(pattern).pattern == pattern
